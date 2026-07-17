@@ -1,0 +1,27 @@
+# 公共基础配置
+spring:
+  # 应用名称
+  application:
+    name: mall-cart-service
+  # 激活开发环境，上线时改为 prod
+  profiles:
+    active: dev
+
+# MyBatis-Plus 全局配置
+mybatis-plus:
+  # mapper xml 文件路径
+  mapper-locations: classpath:mapper/*.xml
+  # 实体类别名包
+  type-aliases-package: itcast.cloud.mall.services.cart.domain.entity
+  configuration:
+    # 开启枚举处理
+    default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
+    # 开启驼峰命名转换
+    map-underscore-to-camel-case: true
+
+# 日志级别
+logging:
+  level:
+    root: info
+    itcast.cloud.mall.services.cart.mapper: debug
+

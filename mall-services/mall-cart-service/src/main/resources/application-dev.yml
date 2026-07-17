@@ -1,0 +1,37 @@
+# 服务端口（开发端口，避免冲突）
+server:
+  port: 9003
+# 开发环境专属配置
+spring:
+  # 数据源 + Druid 连接池
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://192.168.150.101:3306/mall?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowMultiQueries=true
+    username: root
+    password: root
+    type: com.alibaba.druid.pool.DruidDataSource
+    druid:
+      # 初始连接数
+      initial-size: 5
+      # 最小空闲连接
+      min-idle: 5
+      # 最大活跃连接
+      max-active: 20
+
+# MyBatis-Plus 全局配置
+mybatis-plus:
+  configuration:
+    # 打印SQL（开发可保留，生产关闭）
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# springdoc-openapi 配置
+springdoc:
+  # 参数扁平化处理（解决 GET 请求对象参数接收问题）
+  default-flat-param-object: true
+
+# Knife4j 配置
+knife4j:
+  # 是否开启 Knife4j 增强功能
+  enable: true
+  # 是否开启生产环境屏蔽（生产环境建议开启）
+  production: false

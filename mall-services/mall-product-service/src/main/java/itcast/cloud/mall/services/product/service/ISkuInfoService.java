@@ -1,0 +1,33 @@
+package itcast.cloud.mall.services.product.service;
+
+import itcast.cloud.mall.api.product.dto.ProductDTO;
+import itcast.cloud.mall.services.product.domain.entity.SkuInfo;
+import com.baomidou.mybatisplus.extension.service.IService;
+
+import java.util.List;
+
+/**
+ * <p>
+ * 商品表 服务类
+ * </p>
+ *
+ * @author Yjson
+ * @since 2026-06-11
+ */
+public interface ISkuInfoService extends IService<SkuInfo> {
+
+    /**
+     *  根据SPUID获取商品
+     * @param spuId SPUID
+     * @return 返回商品属性及属性值
+     */
+    List<ProductDTO> listBySpuId(Long spuId);
+
+    /**
+     *  保存SPU静态页
+     * @param spuId SPUID
+     * @param ossUrl OSS地址
+     * @return 封装了商品详情
+     */
+    void updateBySpuId(Long spuId, String ossUrl);
+}

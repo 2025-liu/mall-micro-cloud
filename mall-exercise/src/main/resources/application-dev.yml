@@ -1,0 +1,44 @@
+# 服务端口（开发端口，避免冲突）
+server:
+  port: 9010
+
+# 开发环境专属配置
+spring:
+  # 数据源 + Druid 连接池
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://192.168.150.101:3306/mall?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowMultiQueries=true
+    username: root
+    password: root
+    type: com.alibaba.druid.pool.DruidDataSource
+    druid:
+      # 初始连接数
+      initial-size: 5
+      # 最小空闲连接
+      min-idle: 5
+      # 最大活跃连接
+      max-active: 20
+  # Redis配置
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password:
+      database: 0
+      timeout: 5000ms
+      lettuce:
+        pool:
+          # 最大连接数
+          max-active: 8
+          # 最大空闲连接
+          max-idle: 8
+          # 最小空闲连接
+          min-idle: 0
+          # 连接等待超时时间
+          max-wait: -1ms
+
+# MyBatis-Plus 全局配置
+mybatis-plus:
+  configuration:
+    # 打印SQL（开发可保留，生产关闭）
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl

@@ -1,0 +1,79 @@
+server:
+  port: 10010
+spring:
+  application:
+    name: mall-test-service
+  cloud:
+    nacos:
+      server-addr: 192.168.150.101:8848
+      config:
+        import-check:
+          enabled: false
+    # ===== Sentinel 配置 =====
+    sentinel:
+      transport:
+        dashboard: 192.168.150.101:8858    # Sentinel 控制台地址
+        port: 8719                          # 与控制台通信的端口
+      eager: true                           # 立即初始化（非懒加载）
+      web-context-unify: false              # 关闭链路收敛（支持关联限流）
+      # ===== Nacos 规则持久化 =====
+      datasource:
+        flow:
+          nacos:
+            server-addr: 192.168.150.101:8848
+            data-id: ${spring.application.name}-flow-rules
+            group: SENTINEL_GROUP
+            rule-type: flow
+        degrade:
+          nacos:
+            server-addr: 192.168.150.101:8848
+            data-id: ${spring.application.name}-degrade-rules
+            group: SENTINEL_GROUP
+            rule-type: degrade
+        param-flow:
+          nacos:
+            server-addr: 192.168.150.101:8848
+            data-id: ${spring.application.name}-param-rules
+            group: SENTINEL_GROUP
+            rule-type: param_flow
+
+---
+spring:
+  config:
+    import:
+      - nacos:application-test.yml
+      - nacos:knife4j.yml
+      - nacos:sentinel.yml
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    url: /v3/api-docs
+
+---
+# ===== Feign + Sentinel 整合 =====
+feign:
+  sentinel:
+    enabled: true    # CRITICAL: 开启后才能使用 fallbackFactory 熔断降级
+
+---
+header:
+  alloweds:
+    # 认证相关
+    - Authorization
+    - X-Auth-Token
+    - X-Gateway-Secret
+    # 用户信息（由网关过滤器注入）
+    - X-User-Id
+    # 链路追踪
+    - X-Trace-Id
+    # 请求来源
+    - X-Request-Source
+    - X-Client-IP
+    # 多租户
+    - X-Tenant-Id
+    - X-Org-Id
+    # API 版本
+    - X-API-Version
+    - X-Version
