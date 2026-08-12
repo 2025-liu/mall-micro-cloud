@@ -16,30 +16,11 @@
 
 - [1. 调用链路分析](#1-调用链路分析)
 - [2. Sentinel 规则配置](#2-sentinel-规则配置)
-  - [2.1 限流规则（Flow Rule）](#21-限流规则flow-rule)
-  - [2.2 熔断规则（Degrade Rule）](#22-熔断规则degrade-rule)
-  - [2.3 规则持久化到 Nacos](#23-规则持久化到-nacos)
 - [3. JMeter 压测准备](#3-jmeter-压测准备)
-  - [3.1 创建测试计划](#31-创建测试计划)
-  - [3.2 配置 HTTP 请求默认值](#32-配置-http-请求默认值)
-  - [3.3 配置 HTTP 请求取样器](#33-配置-http-请求取样器)
-  - [3.4 配置 HTTP 信息头管理器](#34-配置-http-信息头管理器)
 - [4. 压测场景一：限流规则验证](#4-压测场景一限流规则验证)
-  - [4.1 场景说明](#41-场景说明)
-  - [4.2 配置步骤](#42-配置步骤)
-  - [4.3 预期结果](#43-预期结果)
 - [5. 压测场景二：熔断规则验证（慢调用比例）](#5-压测场景二熔断规则验证慢调用比例)
-  - [5.1 场景说明](#51-场景说明)
-  - [5.2 配置步骤](#52-配置步骤)
-  - [5.3 预期结果](#53-预期结果)
-- [6. 压测场景三：Feign 熔断降级验证（Downstream Failover）](#6-压测场景三feign-熔断降级验证downstream-failover)
-  - [6.1 场景说明](#61-场景说明)
-  - [6.2 配置步骤](#62-配置步骤)
-  - [6.3 预期结果](#63-预期结果)
+- [6. 压测场景三：Feign 熔断降级验证](#6-压测场景三feign-熔断降级验证)
 - [7. 附录](#7-附录)
-  - [7.1 聚合报告解读](#71-聚合报告解读)
-  - [7.2 Sentinel Dashboard 操作速查](#72-sentinel-dashboard-操作速查)
-  - [7.3 常见问题](#73-常见问题)
 
 ---
 
@@ -48,20 +29,24 @@
 ### 1.1 完整调用链
 
 ```
-用户请求
+用户请求（通过网关）
     │
     ▼
 ┌──────────────────────────────────────────────────────┐
 │ mall-gateway (端口 9000)                              │
 │ 路由: /api/order/** → mall-order-service             │
+│ 过滤器: AuthGatewayFilterFactory (Token 校验)         │
+│ 白名单: /api/product/** 已移除 → 需要 Token 认证      │
 └──────────────────────────────────────────────────────┘
     │
     ▼
 ┌──────────────────────────────────────────────────────┐
 │ mall-order-service (端口 9004)                        │
-│ POST /order/create                                   │
-│  → OrderServiceImpl.create()                         │
-│    → skuInfoFeignClient.deductStock(deductMap)       │  ← Feign 远程调用
+│ POST /order/create                                    │
+│  → OrderServiceImpl.create()                          │
+│    → 1. 保存订单、订单明细                             │
+│    → 2. skuInfoFeignClient.deductStock(deductMap)    │  ← Feign 远程调用
+│    → 3. 删除购物车                                     │
 └──────────────────────────────────────────────────────┘
     │
     ▼  (Feign + Sentinel 整合)
@@ -72,9 +57,10 @@
 │    → SkuInfoServiceImpl.decreaseStock()              │
 │      ├── 60% 概率: Thread.sleep(800ms)  [慢调用]     │
 │      └── 40% 概率: Thread.sleep(100ms)  [正常]       │
+│      → 查询库存 → 校验 → 扣减 → 批量更新             │
 └──────────────────────────────────────────────────────┘
     │
-    ▼
+    ▼  (Feign 熔断降级)
 ┌──────────────────────────────────────────────────────┐
 │ SkuInfoFallbackFactory (Feign 熔断降级)               │
 │ 返回: Result.fail("库存服务不可用，请稍后重试")       │
@@ -83,7 +69,21 @@
 
 ### 1.2 关键代码分析
 
-**`SkuInfoServiceImpl.decreaseStock()`** 中的延迟模拟逻辑：
+**SkuInfoFeignClient**（`mall-api` 模块）：
+
+```java
+@FeignClient(
+    name = "mall-product-service",
+    contextId = "skuInfo-feign",
+    configuration = HeaderInterceptor.class,
+    fallbackFactory = SkuInfoFallbackFactory.class)
+public interface SkuInfoFeignClient {
+    @PostMapping("/skuInfo/deductStock")
+    Result deductStock(@RequestBody Map<Long, Integer> deductMap);
+}
+```
+
+**SkuInfoServiceImpl.decreaseStock()**（`mall-product-service` 模块）中的延迟模拟逻辑：
 
 ```java
 public void decreaseStock(Map<Long, Integer> deductMap) throws InterruptedException {
@@ -91,14 +91,34 @@ public void decreaseStock(Map<Long, Integer> deductMap) throws InterruptedExcept
     int rand = (int) (Math.random() * 10);
     if (rand < 6) {
         Thread.sleep(800);  // 超过 500ms 阈值 → 慢调用
+        log.info("慢查询：耗时 800ms");
     } else {
         Thread.sleep(100);  // 不超过 500ms → 正常
+        log.info("正常查询：耗时 100ms");
     }
     // ... 库存扣减逻辑
 }
 ```
 
-> 该接口 **60% 的请求耗时 800ms**，超过常见的慢调用阈值（500ms），非常适合测试**慢调用比例熔断**。
+**SkuInfoFallbackFactory**（`mall-api` 模块）：
+
+```java
+@Slf4j
+@Component
+public class SkuInfoFallbackFactory implements FallbackFactory<SkuInfoFeignClient> {
+    @Override
+    public SkuInfoFeignClient create(Throwable cause) {
+        log.error("【熔断降级】SKU库存服务远程调用失败: {}", cause.getMessage(), cause);
+        return new SkuInfoFeignClient() {
+            @Override
+            public Result deductStock(Map<Long, Integer> deductMap) {
+                log.warn("【降级】扣减库存失败，库存服务不可用，请求参数: {}", deductMap);
+                return Result.fail(ResultCodeEnum.valueOf("库存服务不可用，请稍后重试"));
+            }
+        };
+    }
+}
+```
 
 ### 1.3 现有 Sentinel 配置状态
 
@@ -107,8 +127,6 @@ public void decreaseStock(Map<Long, Integer> deductMap) throws InterruptedExcept
 | `mall-product-service` | 通过 `application-dev.yml` 导入 `nacos:sentinel.yml` | 未显式开启 `feign.sentinel.enabled` |
 | `mall-order-service` | 通过 `application-dev.yml` 导入 `nacos:sentinel.yml` | 未显式开启 `feign.sentinel.enabled` |
 | `mall-test-service` | 本地 `application.yml` 中完整配置 | 已开启 `feign.sentinel.enabled: true` |
-
-> **注意**：`mall-product-service` 和 `mall-order-service` 的 Sentinel 配置来自 Nacos 配置中心的 `nacos:sentinel.yml`，该文件不在本地项目中。建议在 Nacos 中确认其内容，或按照 `mall-test-service` 的配置模板在各服务的 `application-dev.yml` 中补充完整配置。
 
 ---
 
@@ -131,7 +149,7 @@ public void decreaseStock(Map<Long, Integer> deductMap) throws InterruptedExcept
 **在 Sentinel Dashboard 配置**：
 1. 浏览器访问 `http://192.168.150.101:8858`
 2. 左侧菜单 → 簇点链路
-3. 找到 `/skuInfo/deductStock` 资源（先通过 `curl` 或 Postman 调用一次接口，让 Sentinel 发现资源）
+3. 找到 `/skuInfo/deductStock` 资源（先通过 `curl` 调用一次接口，让 Sentinel 发现资源）
 4. 点击右侧「+流控」按钮
 5. 按上表配置规则，点击「新增」
 
@@ -145,9 +163,7 @@ public void decreaseStock(Map<Long, Integer> deductMap) throws InterruptedExcept
 | **流控模式** | 直接 | 仅对当前接口限流 |
 | **流控效果** | 快速失败 | 超过阈值直接拒绝 |
 
-**适用场景**：库存扣减涉及数据库行锁，并发线程过多会导致锁竞争加剧、事务超时。通过限制并发线程数，保护数据库不被拖垮。
-
-> **注意**：规则 1 和规则 2 是**独立并行**的关系，可以同时配置。请求会先匹配 QPS 限流，再匹配线程数限流，任意一个规则触发即拦截。
+**适用场景**：库存扣减涉及数据库行锁，并发线程过多会导致锁竞争加剧、事务超时。
 
 ### 2.2 熔断规则（Degrade Rule）
 
@@ -187,7 +203,7 @@ public void decreaseStock(Map<Long, Integer> deductMap) throws InterruptedExcept
 
 ### 2.3 规则持久化到 Nacos
 
-由于 `mall-product-service` 已通过 `nacos:sentinel.yml` 配置了 Nacos 数据源，规则会自动持久化。但为了确保 `mall-product-service` 的 Nacos 规则持久化配置完整，请确认 Nacos 配置中心中 `mall-product-service` 的 `sentinel.yml` 包含以下内容：
+由于 `mall-product-service` 已通过 `nacos:sentinel.yml` 配置了 Nacos 数据源，规则会自动持久化。确认 Nacos 配置中心中 `mall-product-service` 的 `sentinel.yml` 包含以下内容：
 
 ```yaml
 spring:
@@ -212,8 +228,6 @@ spring:
             rule-type: degrade
 ```
 
-> 如果 Nacos 中已有此配置，那么在 Dashboard 中配置的规则会自动持久化到 Nacos 的 `mall-product-service-flow-rules` 和 `mall-product-service-degrade-rules` 配置中。
-
 ---
 
 ## 3. JMeter 压测准备
@@ -225,7 +239,7 @@ spring:
 
 ### 3.2 配置 HTTP 请求默认值
 
-右键「测试计划」→ 添加 → 配置元件 → HTTP 请求默认值：
+右键「测试计划」→ 添加 → 配置元件 → **HTTP 请求默认值**：
 
 | 配置项 | 值 |
 |--------|-----|
@@ -235,15 +249,64 @@ spring:
 | 内容编码 | `UTF-8` |
 
 > **压测入口选择说明**：
-> - **方案 A（推荐）**：通过网关 `localhost:9000` 压测，覆盖完整链路
-> - **方案 B**：直连 `mall-product-service` `localhost:9001`，仅测试库存接口
+> - **方案 A（推荐）**：通过网关 `localhost:9000` 压测，覆盖完整链路（需 Token 认证）
+> - **方案 B**：直连 `mall-product-service` `localhost:9001`，仅测试库存接口（需 X-Gateway-Secret 头）
 > - **方案 C**：直连 `mall-order-service` `localhost:9004`，测试下单链路
 
 ### 3.3 配置 HTTP 请求取样器
 
-右键「线程组」→ 添加 → 取样器 → HTTP 请求
+#### 方案 A（推荐 — 通过网关压测完整链路，需 Token 认证）
 
-**方案 A（推荐 — 通过网关压测完整链路）**：
+右键「线程组」→ 添加 → 取样器 → **HTTP 请求**：
+
+| 配置项 | 值 |
+|--------|-----|
+| 方法 | `POST` |
+| 路径 | `/api/order/order/create` |
+| **Body** | |
+
+
+```json
+{"orderItemsList":[{"skuId":10001,"quantity":1,"price":99.9}],"cartIds":["1"]}
+```
+
+#### 方案 B（直连 — 仅压测库存接口）
+
+| 配置项 | 值 |
+|--------|-----|
+| 方法 | `POST` |
+| 路径 | `/skuInfo/deductStock` |
+| **Body** | |
+
+```json
+{"10001":1,"10002":1}
+```
+
+### 3.4 配置 HTTP 信息头管理器
+
+右键「HTTP 请求」→ 添加 → 配置元件 → **HTTP 信息头管理器**：
+
+**方案 A（通过网关，需 Token 认证）**：
+
+| 名称 | 值 |
+|------|-----|
+| `Content-Type` | `application/json` |
+| `Accept` | `application/json` |
+| `Authorization` | `Bearer ${token}` |
+
+**方案 B（直连 product-service，需网关密钥）**：
+
+| 名称 | 值 |
+|------|-----|
+| `Content-Type` | `application/json` |
+| `Accept` | `application/json` |
+| `X-Gateway-Secret` | `mall-micro-8080` |
+
+### 3.5 配置登录请求 + Token 提取（方案 A 需要）
+
+#### 步骤 1：添加登录 HTTP 请求
+
+右键「测试计划」→ 添加 → 线程组（命名为"登录获取Token"）→ 添加 → 取样器 → **HTTP 请求**：
 
 | 配置项 | 值 |
 |--------|-----|
@@ -251,28 +314,39 @@ spring:
 | 服务器名称或 IP | `localhost` |
 | 端口号 | `9000` |
 | 方法 | `POST` |
-| 路径 | `/api/order/order/create` |
-| Body | `{"orderItemsList":[{"skuId":10001,"quantity":1,"price":99.9}],"cartIds":["1"]}` |
+| 路径 | `/api/user/login` |
+| **Body** | |
 
-**方案 B（直连 — 仅压测库存接口）**：
+```json
+{"username":"admin","password":"admin"}
+```
+
+#### 步骤 2：添加正则表达式提取器
+
+右键「登录获取Token」线程组中的 HTTP 请求 → 添加 → 后置处理器 → **正则表达式提取器**：
 
 | 配置项 | 值 |
 |--------|-----|
-| 协议 | `http` |
-| 服务器名称或 IP | `localhost` |
-| 端口号 | `9001` |
-| 方法 | `POST` |
-| 路径 | `/skuInfo/deductStock` |
-| Body | `{"10001":1,"10002":1}` |
+| 要检查的响应字段 | **信息头** |
+| 引用名称 | `token` |
+| 正则表达式 | `Authorization:\s*(.+)$` |
+| 模板 | `$1$` |
+| 匹配数字 | `1` |
+| 默认值 | `error` |
 
-### 3.4 配置 HTTP 信息头管理器
+#### 步骤 3：在压测线程组中使用变量
 
-右键「HTTP 请求」→ 添加 → 配置元件 → HTTP 信息头管理器：
+在压测线程组的 **HTTP 信息头管理器** 中：
 
 | 名称 | 值 |
 |------|-----|
-| `Content-Type` | `application/json` |
-| `Accept` | `application/json` |
+| `Authorization` | `Bearer ${token}` |
+
+### 3.6 添加监听器
+
+1. 右键线程组 → 添加 → 监听器 → **查看结果树**
+2. 右键线程组 → 添加 → 监听器 → **聚合报告**
+3. 右键线程组 → 添加 → 监听器 → **用表格查看结果**
 
 ---
 
@@ -282,13 +356,13 @@ spring:
 
 验证规则 1（QPS 限流，阈值 10）是否生效：发送远超阈值的并发请求，观察限流效果。
 
-### 4.2 配置步骤
+### 4.2 JMeter 配置步骤
 
-**Step 1：配置 Sentinel 限流规则**
+#### Step 1：配置 Sentinel 限流规则
 
 在 Dashboard 中为 `/skuInfo/deductStock` 配置规则 1（QPS=10，直接，快速失败）。
 
-**Step 2：创建 JMeter 线程组**
+#### Step 2：创建 JMeter 线程组
 
 | 配置项 | 值 | 说明 |
 |--------|-----|------|
@@ -297,15 +371,26 @@ spring:
 | 循环次数 | **1** | 每个线程执行 1 次 |
 | 总请求数 | 50 | 约 50 QPS（远超阈值 10） |
 
-**Step 3：添加 HTTP 请求**
+#### Step 3：添加 HTTP 请求
 
-使用方案 B（直连）：
-- 路径：`/skuInfo/deductStock`
-- Body：`{"10001":1,"10002":2}`
+使用方案 B（直连 port 9001）：
 
-**Step 4：添加响应断言（可选）**
+| 配置项 | 值 |
+|--------|-----|
+| 方法 | `POST` |
+| 路径 | `/skuInfo/deductStock` |
+| Body | `{"10001":1,"10002":1}` |
 
-右键「HTTP 请求」→ 添加 → 断言 → 响应断言：
+#### Step 4：配置 HTTP 信息头管理器
+
+| 名称 | 值 |
+|------|-----|
+| `Content-Type` | `application/json` |
+| `X-Gateway-Secret` | `mall-micro-8080` |
+
+#### Step 5：添加响应断言（可选）
+
+右键「HTTP 请求」→ 添加 → 断言 → **响应断言**：
 
 | 配置项 | 值 |
 |--------|-----|
@@ -315,11 +400,10 @@ spring:
 
 **用途**：断言通过的请求 = 正常处理；断言失败的请求 = 被限流拦截。
 
-**Step 5：添加监听器**
+#### Step 6：添加监听器
 
 1. 右键「线程组」→ 添加 → 监听器 → **查看结果树**
 2. 右键「线程组」→ 添加 → 监听器 → **聚合报告**
-3. 右键「线程组」→ 添加 → 监听器 → **用表格查看结果**
 
 ### 4.3 预期结果
 
@@ -344,13 +428,13 @@ spring:
 
 验证规则 3（慢调用比例熔断）是否生效。由于 `decreaseStock()` 中 60% 的请求耗时 800ms（超过 500ms 阈值），持续压测后慢调用比例应超过 50%，触发熔断。
 
-### 5.2 配置步骤
+### 5.2 JMeter 配置步骤
 
-**Step 1：配置 Sentinel 熔断规则**
+#### Step 1：配置 Sentinel 熔断规则
 
 在 Dashboard 中为 `/skuInfo/deductStock` 配置规则 3（慢调用比例，RT=500ms，比例=50%，最小请求数=5，熔断时长=10s）。
 
-**Step 2：创建 JMeter 线程组**
+#### Step 2：创建 JMeter 线程组
 
 | 配置项 | 值 | 说明 |
 |--------|-----|------|
@@ -359,13 +443,27 @@ spring:
 | 循环次数 | **2** | 每个线程执行 2 次 |
 | 总请求数 | 40 | 足够触发熔断 |
 
-**Step 3：添加 HTTP 请求**
+#### Step 3：添加 HTTP 请求
 
-同场景一（方案 B 直连）。
+同场景一（方案 B 直连 port 9001）：
 
-**Step 4：添加监听器**
+| 配置项 | 值 |
+|--------|-----|
+| 方法 | `POST` |
+| 路径 | `/skuInfo/deductStock` |
+| Body | `{"10001":1,"10002":1}` |
 
-查看结果树 + 聚合报告。
+#### Step 4：配置 HTTP 信息头管理器
+
+| 名称 | 值 |
+|------|-----|
+| `Content-Type` | `application/json` |
+| `X-Gateway-Secret` | `mall-micro-8080` |
+
+#### Step 5：添加监听器
+
+1. 右键「线程组」→ 添加 → 监听器 → **查看结果树**
+2. 右键「线程组」→ 添加 → 监听器 → **聚合报告**
 
 ### 5.3 预期结果
 
@@ -397,28 +495,27 @@ spring:
 1. 查看结果树中，响应时间从混合（100ms/800ms）突然变为极短（被熔断拦截）
 2. 控制台日志从有到无
 3. Dashboard 降级规则页面显示熔断状态变化
-4. 聚合报告中 Error% 应逐步上升（熔断后请求全部被拦截）
+4. 聚合报告中 Error% 逐步上升（熔断后请求全部被拦截）
 
 ---
 
-## 6. 压测场景三：Feign 熔断降级验证（Downstream Failover）
+## 6. 压测场景三：Feign 熔断降级验证
 
 ### 6.1 场景说明
 
 验证 `mall-order-service` 通过 Feign 调用 `mall-product-service` 时，当 `mall-product-service` 不可用（停止服务），`SkuInfoFallbackFactory` 是否返回兜底数据。
 
-### 6.2 配置步骤
+### 6.2 JMeter 配置步骤
 
-**Step 1：停止 mall-product-service**
+#### Step 1：停止 mall-product-service
 
 ```bash
-# 在 mall-product-service 目录下
-# 或直接在 IDE 中停止 mall-product-service 的运行
+# 在 IDE 中停止 mall-product-service 的运行
 ```
 
-**Step 2：确认 feign.sentinel.enabled 已开启**
+#### Step 2：确认 feign.sentinel.enabled 已开启
 
-在 `mall-order-service` 的 `application.yml` 或 `application-dev.yml` 中添加：
+在 `mall-order-service` 的 `application-dev.yml` 中添加：
 
 ```yaml
 feign:
@@ -426,9 +523,7 @@ feign:
     enabled: true
 ```
 
-> **注意**：`mall-order-service` 当前未显式配置 `feign.sentinel.enabled`，请确认在 Nacos 的 `sentinel.yml` 中是否已配置。如果未配置，需要在 `mall-order-service` 的 `application-dev.yml` 中添加此配置并重启服务。
-
-**Step 3：创建 JMeter 线程组**
+#### Step 3：创建 JMeter 线程组
 
 | 配置项 | 值 | 说明 |
 |--------|-----|------|
@@ -436,18 +531,34 @@ feign:
 | Ramp-up 时间 | **1** | 1 秒内启动 |
 | 循环次数 | **1** | 每个线程执行 1 次 |
 
-**Step 4：添加 HTTP 请求**
+#### Step 4：添加 HTTP 请求（通过网关 + Token 认证）
 
 使用方案 A（通过网关压测完整链路）：
 
 | 配置项 | 值 |
 |--------|-----|
+| 方法 | `POST` |
 | 路径 | `/api/order/order/create` |
-| Body | `{"orderItemsList":[{"skuId":10001,"quantity":1,"price":99.9}],"cartIds":["1"]}` |
+| **Body** | |
 
-**Step 5：添加监听器**
+```json
+{"orderItemsList":[{"skuId":10001,"quantity":1,"price":99.9}],"cartIds":["1"]}
+```
 
-查看结果树 + 聚合报告。
+#### Step 5：配置 HTTP 信息头管理器
+
+确保已配置登录请求 + Token 提取（参考 3.5 节）：
+
+| 名称 | 值 |
+|------|-----|
+| `Content-Type` | `application/json` |
+| `Accept` | `application/json` |
+| `Authorization` | `Bearer ${token}` |
+
+#### Step 6：添加监听器
+
+1. 右键「线程组」→ 添加 → 监听器 → **查看结果树**
+2. 右键「线程组」→ 添加 → 监听器 → **聚合报告**
 
 ### 6.3 预期结果
 
@@ -493,7 +604,6 @@ feign:
 | 查看簇点链路 | 左侧菜单 → 簇点链路 |
 | 新增流控规则 | 簇点链路 → 资源右侧「+流控」按钮 |
 | 新增降级规则 | 簇点链路 → 资源右侧「+降级」按钮 |
-| 新增热点规则 | 左侧菜单 → 热点规则 → 新增 |
 | 查看实时监控 | 左侧菜单 → 实时监控 |
 | 查看已配置规则 | 左侧菜单 → 流控规则 / 降级规则 |
 | 删除/修改规则 | 规则列表 → 右侧「编辑」/「删除」按钮 |
@@ -503,9 +613,11 @@ feign:
 **Q1：为什么在 Dashboard 中看不到 `/skuInfo/deductStock` 资源？**
 
 A：Sentinel 是懒加载的，必须先调用一次接口才会在簇点链路中显示。执行：
+
 ```bash
 curl -X POST http://localhost:9001/skuInfo/deductStock \
   -H "Content-Type: application/json" \
+  -H "X-Gateway-Secret: mall-micro-8080" \
   -d '{"10001":1}'
 ```
 
@@ -529,8 +641,13 @@ A：可能的原因：
 A：网关层面也可能有超时、重试等配置。确认：
 1. `mall-gateway` 的 `application.yml` 中是否有 `spring.cloud.sentinel` 配置
 2. 网关是否将 `Content-Type` 请求头正确转发
+3. 网关 Auth 过滤器配置是否正确（`GATHER_LIST_TAIL_FLAG` 解析问题）
 
-**Q5：如何从 Nacos 查看已持久化的规则？**
+**Q5：如何通过网关直连 `mall-product-service` 的库存接口？**
+
+A：通过网关访问路径为 `/api/product/skuInfo/deductStock`，需要先在网关配置中添加 Token 认证，或确认 `/api/product/**` 是否在白名单中。
+
+**Q6：如何从 Nacos 查看已持久化的规则？**
 
 A：登录 Nacos 控制台（`http://192.168.150.101:8848/nacos`）：
 1. 左侧菜单 → 配置管理 → 配置列表
@@ -540,8 +657,9 @@ A：登录 Nacos 控制台（`http://192.168.150.101:8848/nacos`）：
 
 ---
 
-> **文档版本**：v1.0
+> **文档版本**：v2.0
 > **生成日期**：2026-07-28
 > **适用项目**：mall-micro-cloud
 > **涉及服务**：mall-product-service（9001）、mall-order-service（9004）、mall-gateway（9000）
-> **涉及接口**：`POST /skuInfo/deductStock`（库存扣减）
+> **涉及接口**：`POST /skuInfo/deductStock`（库存扣减）、`POST /order/create`（创建订单）
+> **涉及规则**：QPS限流、慢调用比例熔断、异常比例熔断、Feign熔断降级

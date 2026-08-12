@@ -1,5 +1,6 @@
 package itcast.cloud.mall.services.pay.domain.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -42,11 +43,11 @@ public class PayLog implements Serializable {
      * 支付金额
      */
     @TableField("amount")
-    private Long amount;
+    private Double amount;
 
     /**
      * 提交时间
      */
-    @TableField("create_time")
+    @TableField(value = "create_time",fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en">
 <html>
 
 	<head>
@@ -311,7 +311,7 @@
 <script src="../js/axios.js"></script>
 <script src="../js/request.js"></script>
 
-<script th:inline="javascript">
+<script>
 	const {
 		createApp
 	} = Vue.createApp({
@@ -323,7 +323,7 @@
 				active:0,
 				num:1,
 				categoryList: [{id:1,name:'shop秒杀'},{id:2,name:'每日特价'},{id:3,name:'大牌闪购'},{id:4,name:'节日活动'}],
-				skuInfo: [[${product}]],
+				skuInfo: {"id":26,"spuId":"1","skuId":"201","skuName":"\u5C0F\u7C7310 \u81F3\u5C0A\u7EAA\u5FF5\u7248 \u53CC\u6A215G \u9A81\u9F99865 120HZ\u9AD8\u5237\u65B0\u7387 120\u500D\u957F\u7126\u955C\u5934 120W\u5FEB\u5145 8GB+128GB \u9676\u74F7\u9ED1 \u6E38\u620F\u624B\u673A","image":"https:\/\/img10.360buyimg.com\/n1\/s450x450_jfs\/t1\/156222\/20\/8718\/508825\/601a777eE85253f45\/e5b62ada134dc9ef.png","price":5999,"secki11Price":4799,"num":100,"storeCount":100,"content":"shop\u79D2\u6740","activityId":1},
 				addressList:[],
 				address:'',
 				order:{

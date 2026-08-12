@@ -36,7 +36,8 @@ public class MyBatisPlusConfig {
             strictInsertFill(metaObject,"status",Integer.class,0);
             // 自动填充状态:1 默认
             strictInsertFill(metaObject,"defaultStatus",Integer.class,1);
-
+            // 自动填充状态:1 默认订单状态：0->待付款
+            strictInsertFill(metaObject,"payType",Integer.class,0);
         }
 
         @Override

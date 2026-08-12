@@ -22,19 +22,20 @@ spring:
           nacos:
             server-addr: 192.168.150.101:8848
             data-id: ${spring.application.name}-flow-rules
-            group: SENTINEL_GROUP
+            group-id: SENTINEL_GROUP
             rule-type: flow
+
         degrade:
           nacos:
             server-addr: 192.168.150.101:8848
             data-id: ${spring.application.name}-degrade-rules
-            group: SENTINEL_GROUP
+            group-id: SENTINEL_GROUP
             rule-type: degrade
         param-flow:
           nacos:
             server-addr: 192.168.150.101:8848
             data-id: ${spring.application.name}-param-rules
-            group: SENTINEL_GROUP
+            group-id: SENTINEL_GROUP
             rule-type: param_flow
 
 ---
@@ -77,3 +78,85 @@ header:
     # API 版本
     - X-API-Version
     - X-Version
+
+---
+spring:
+  cloud:
+    stream:
+      rocketmq:
+        binder:
+          name-server: 192.168.150.101:9876  # NameServer 地址
+        bindings:
+          # RocketMQ 消费者专属配置（orderly 等）
+          testMultipleInputOne-in-0:
+            consumer:
+              orderly: true
+          testMultipleInputTwo-in-0:
+            consumer:
+              orderly: true
+          testMultipleInputThree-in-0:
+            consumer:
+              orderly: true
+      bindings:
+        testOutput-out-0: #  绑定的 output 输出通道,作为生产者发送消息的目标
+          destination: testA       # 生产者 Topic
+          group: test-producer-group         # 生产者组名
+        testInput-in-0: #  绑定的 input 输入通道,作为消费者接收消息的源
+          destination: testA       # 消费者 Topic
+          group: test-consumer-group         # 消费者组名
+          consumer:
+            max-attempts: 3 # 消费重试3次
+        #  生产者
+        testOutput-out-1:
+          destination: testB
+          group: test-producer-batch-group
+          producer:
+            partition-key-extractor-name: orderPartitionKeyExtractor
+            partition-count: 3 # 必须配置，且与 testB 队列数一致
+        # 消费
+        testMultipleInputOne-in-0:
+          destination: testB
+          group: test-multiple-consumer-group
+          consumer:
+            max-attempts: 3
+        testMultipleInputTwo-in-0:
+          destination: testB
+          group: test-multiple-consumer-group
+          consumer:
+            max-attempts: 3
+        testMultipleInputThree-in-0:
+          destination: testB
+          group: test-multiple-consumer-group
+          consumer:
+            max-attempts: 3
+        testOutput-out-2:
+          destination: orderTopic
+          group: test-order-producer-group
+        testOrderInput-in-0:
+          destination: orderTopic
+          group: test-order-consumer-group
+
+
+# 显式声明所有消费者函数
+---
+spring:
+  cloud:
+    function:
+      definition: testInput;testMultipleInputOne;testMultipleInputTwo; testMultipleInputThree;testOrderInput
+---
+spring:
+  cloud:
+    function:
+      definition: testOrderInput
+---
+spring:
+  data:
+    redis:
+      host: 192.168.150.101
+      port: 6379
+      password: 123456
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+          min-idle: 1

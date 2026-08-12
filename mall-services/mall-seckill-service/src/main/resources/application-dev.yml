@@ -1,0 +1,13 @@
+server:
+  port: 9007
+spring:
+  config:
+    import: #导入多个文件：Data ID?group=Group
+      - nacos:mysql.yml?group=SECKILL_GROUP
+      - nacos:mybatis.yml?group=SECKILL_GROUP
+      - nacos:log.yml
+      - nacos:knife4j.yml
+      - nacos:redis.yml
+# 生成商品静态页面存放路径（后续可换 OSS）
+file:
+  path: D:\code\codeClaudeCode\demo-practicalTrainingProject\mall-micro-web-7\items

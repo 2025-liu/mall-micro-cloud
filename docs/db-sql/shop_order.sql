@@ -4,7 +4,7 @@
  Source Server         : Linux
  Source Server Type    : MySQL
  Source Server Version : 90700 (9.7.0)
- Source Host           : 192.168.100.101:3306
+ Source Host           : 192.168.150.101:3306
  Source Schema         : shop_order
 
  Target Server Type    : MySQL
@@ -55,7 +55,7 @@ CREATE TABLE `order_items`  (
   `quantity` int NULL DEFAULT NULL COMMENT '购买数量',
   `sku_id` bigint NULL DEFAULT NULL COMMENT '商品SKU_ID',
   `sku_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '商品名称',
-  `image` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '图片地址',
+  `image` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '图片地址',
   `amount` double(10, 2) NULL DEFAULT NULL COMMENT '金额合计',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_order_items_order_id`(`order_id` ASC) USING BTREE

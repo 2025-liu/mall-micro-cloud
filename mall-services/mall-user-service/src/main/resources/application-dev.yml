@@ -10,3 +10,10 @@ spring:
       - nacos:log.yml
       - nacos:knife4j.yml
       - nacos:sentinel.yml
+      - nacos:redis.yml
+
+---
+# ===== Feign + Sentinel 整合 =====
+feign:
+  sentinel:
+    enabled: true    # CRITICAL: 开启后才能使用 fallbackFactory 熔断降级

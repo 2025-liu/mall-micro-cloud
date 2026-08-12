@@ -12,5 +12,11 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @since 2026-07-30
  */
 public interface IPayLogService extends IService<PayLog> {
+    /**
+     * 按订单查询交易记录
+     * @param orderId
+     * @return
+     */
+    PayLog getByOrderId(String orderId);
 
 }

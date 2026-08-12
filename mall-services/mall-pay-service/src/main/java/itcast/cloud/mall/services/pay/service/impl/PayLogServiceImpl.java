@@ -1,5 +1,6 @@
 package itcast.cloud.mall.services.pay.service.impl;
 
+import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import itcast.cloud.mall.services.pay.domain.entity.PayLog;
 import itcast.cloud.mall.services.pay.mapper.PayLogMapper;
 import itcast.cloud.mall.services.pay.service.IPayLogService;
@@ -16,5 +17,10 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class PayLogServiceImpl extends ServiceImpl<PayLogMapper, PayLog> implements IPayLogService {
+    public PayLog getByOrderId(String orderId) {
+        LambdaQueryChainWrapper<PayLog> query = new LambdaQueryChainWrapper<>(baseMapper);
+        PayLog payLog = query.eq(PayLog::getOrderId, orderId).one();
+        return payLog;
+    }
 
 }

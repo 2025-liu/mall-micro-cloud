@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import itcast.cloud.mall.common.constant.ResultCodeEnum;
+import itcast.cloud.mall.common.exception.BusinessException;
 import itcast.cloud.mall.common.util.JwtUtil;
 import itcast.cloud.mall.common.vo.Result;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -97,16 +98,25 @@ public class AuthGatewayFilterFactory extends AbstractGatewayFilterFactory<AuthG
                         return chain.filter(exchange.mutate().request(newRequest).build());
                     }
                 }
-                // 1.2 放行接口文档
+                // 1.2 放行接口文档（注入网关密钥头，供下游服务的鉴权拦截器校验）
                 if (path.contains("/v3/api-docs")
                         || path.contains("/swagger-ui")
                         || path.contains("/doc.html")) {
-                    return chain.filter(exchange);
+                    ServerHttpRequest newRequest = request.mutate()
+                            .header("X-Gateway-Secret", "mall-micro-8080")
+                            .build();
+                    return chain.filter(exchange.mutate().request(newRequest).build());
                 }
 
                 // 2. Token 校验
                 // 从请求头中获取 Authorization 头
                 String token = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+                try {
+                    jwtUtil.validateTokenWithRedis(token);
+                }catch (BusinessException e){
+                    return writeErrorResponse(response, e.getCode(), e.getMessage());
+                }
+
 
                 // 2.1 检查 Token 是否为空
                 if (token == null || token.isEmpty()) {
@@ -141,7 +151,8 @@ public class AuthGatewayFilterFactory extends AbstractGatewayFilterFactory<AuthG
                     map.put("username", username);
                     map.put("email", email);
                     // 生成Token
-                    String newToken = jwtUtil.createToken(Long.parseLong(userId), claims);
+//                    String newToken = jwtUtil.createToken(Long.parseLong(userId), claims);
+                    String newToken = jwtUtil.createTokenAndStore(Long.parseLong(userId), claims);
 
                     // 执行后续过滤器链（使用新的请求对象），并在所有过滤器执行完毕后
                     // 通过 then(Mono.fromRunnable(...)) 在响应返回前将新 Token 放入响应头
@@ -180,8 +191,23 @@ public class AuthGatewayFilterFactory extends AbstractGatewayFilterFactory<AuthG
                     return response.writeWith(Mono.error(new IOException("响应序列化失败", e)));
                 }
             }
+
+            private Mono<Void> writeErrorResponse(ServerHttpResponse response, int code, String message) {
+                // 设置响应内容类型为 JSON
+                response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+                try {
+                    // 将错误响应对象序列化为 JSON 字节数组
+                    byte[] bytes = objectMapper.writeValueAsBytes(Result.fail(code, message));
+                    // 将字节数组包装为 DataBuffer 并写入响应体
+                    return response.writeWith(Mono.just(response.bufferFactory().wrap(bytes)));
+                } catch (JsonProcessingException e) {
+                    // 序列化失败时，返回一个错误流
+                    return response.writeWith(Mono.error(new IOException("响应序列化失败", e)));
+                }
+            }
         };
     }
+
 
 
 

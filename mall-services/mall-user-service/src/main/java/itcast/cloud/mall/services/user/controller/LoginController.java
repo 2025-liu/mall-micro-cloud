@@ -6,6 +6,7 @@ import itcast.cloud.mall.api.user.dto.LoginDTO;
 import itcast.cloud.mall.api.user.dto.UserInfoDTO;
 import itcast.cloud.mall.common.annotation.Login4j;
 import itcast.cloud.mall.common.util.JwtUtil;
+import itcast.cloud.mall.common.vo.Result;
 import itcast.cloud.mall.services.user.domain.entity.UserInfo;
 import itcast.cloud.mall.services.user.service.IUserInfoService;
 import jakarta.annotation.Resource;
@@ -18,7 +19,7 @@ import java.util.Map;
 
 @Tag(name = "登录模块")
 @RestController
-@RequestMapping("/login")
+@RequestMapping("/user")
 public class LoginController {
 
     @Autowired
@@ -28,7 +29,7 @@ public class LoginController {
 
 
     @Operation(summary = "用户登录")
-    @PostMapping("")
+    @PostMapping("/login")
     @Login4j // 切面识别
     public UserInfoDTO login(@RequestBody LoginDTO loginDTO, HttpServletResponse response) {
         // 验证用户名和密码
@@ -40,9 +41,19 @@ public class LoginController {
         claims.put("username", userInfoDTO.getUsername());
         claims.put("email", userInfoDTO.getEmail());
         // 生成Token
-        String token = jwtUtil.createToken(Long.parseLong(userInfoDTO.getId()), claims);
+//        String token = jwtUtil.createToken(Long.parseLong(userInfoDTO.getId()), claims);
+        String token = jwtUtil.login(Long.parseLong(userInfoDTO.getId()), claims);
         // 将token写入响应头，带加到前端
         response.setHeader("Authorization", token);
         return userInfoDTO;
     }
+
+    @Operation(summary = "用户登出")
+    @PostMapping("/logout")
+    public Result logout(Long userId) {
+        jwtUtil.logout(userId);
+        return Result.success();
+    }
+
+
 }

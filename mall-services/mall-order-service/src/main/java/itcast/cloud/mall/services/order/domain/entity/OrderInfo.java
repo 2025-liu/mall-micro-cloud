@@ -1,5 +1,6 @@
 package itcast.cloud.mall.services.order.domain.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -35,7 +36,7 @@ public class OrderInfo implements Serializable {
     /**
      * 提交时间
      */
-    @TableField("create_time")
+    @TableField(value = "create_time" ,fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
     /**
@@ -53,13 +54,13 @@ public class OrderInfo implements Serializable {
     /**
      * 支付方式：0->未支付；1->支付宝；2->微信；3->银行卡
      */
-    @TableField("pay_type")
+    @TableField(value = "pay_type",fill = FieldFill.INSERT)
     private Integer payType;
 
     /**
      * 订单状态：0->待付款；1->待发货；2->已发货；3->已完成；4->已关闭；5->无效订单
      */
-    @TableField("status")
+    @TableField(value = "status",fill = FieldFill.INSERT)
     private Integer status;
 
     /**

@@ -35,6 +35,8 @@ public class GlobalExceptionHandler {
         return Result.fail(ResultCodeEnum.PARAM_ERROR.getCode(), errMsg);
     }
 
+
+
     /**
      * 兜底：所有未捕获的未知异常
      */

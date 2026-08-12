@@ -279,7 +279,7 @@ package itcast.cloud.mall.services.cart.service.impl;
 import itcast.cloud.mall.api.cart.dto.CartItemAddDTO;
 import itcast.cloud.mall.api.cart.vo.CartItemVO;
 import itcast.cloud.mall.api.cart.vo.CartVO;
-import itcast.cloud.mall.api.product.dto.SkuInfoDTO;
+import itcast.cloud.mall.api.es.dto.SkuInfoDTO;
 import itcast.cloud.mall.common.exception.BusinessException;
 import itcast.cloud.mall.services.cart.service.ICartService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -571,7 +571,7 @@ package itcast.cloud.mall.services.cart.service;
 
 import itcast.cloud.mall.api.cart.dto.CartItemAddDTO;
 import itcast.cloud.mall.api.cart.vo.CartVO;
-import itcast.cloud.mall.api.product.dto.SkuInfoDTO;
+import itcast.cloud.mall.api.es.dto.SkuInfoDTO;
 import itcast.cloud.mall.services.cart.service.impl.CartServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

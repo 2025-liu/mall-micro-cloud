@@ -34,10 +34,12 @@ public class WebConfig implements WebMvcConfigurer {
                 // 放行swagger（不需要登录就能访问）
                 .excludePathPatterns("/swagger-ui/**", "/v3/api-docs/**", "/doc.html", "/webjars/**")
                 // 放行接口（不需要登录就能访问）
-                .excludePathPatterns("/login","/user/userInfo/register",
+                .excludePathPatterns("/user/login","/user/userInfo/register",
                         "/product/**","category/**","/brand/**",
                         "/page/**","/th/**","/feign/**","/connect/**","/test/**",
-                        "/oss/**");  // OSS 文件上传下载等接口，经过网关鉴权即可
+                        "/order/**",  // 订单测试接口，经过网关鉴权即可
+                        "/product2/**",  // 商品测试接口，经过网关鉴权即可
+                        "/oss/**","/skuInfo/**","/search/importAll");  // OSS 文件上传下载等接口，经过网关鉴权即可
     }
 
     // ===== CORS 配置已统一由 Gateway 处理 =====

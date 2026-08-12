@@ -29,7 +29,8 @@ public enum ResultCodeEnum {
     LOGIN_STATUS_EXPIRE(4006, "登录会话已失效，请重新登录"),
 
     // 业务数据异常 5000~5999
-    STOCK_SHORTAGE(5001, "商品库存不足");
+    STOCK_SHORTAGE(5001, "商品库存不足"),
+    NO_VALID_PRODUCT_FASTENER_DATA(5002, "没有有效的商品扣减数据");
 
     private final Integer code;
     private final String msg;

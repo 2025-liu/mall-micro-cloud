@@ -9,9 +9,11 @@ spring:
       - nacos:mybatis.yml
       - nacos:log.yml
       - nacos:knife4j.yml
-      - nacos:sentinel.yml
-springdoc:
-  api-docs:
-    enabled: true
-  swagger-ui:
-    url: /v3/api-docs
+      - nacos:sentinel.yml?group=PRODUCT_GROUP
+      - nacos:order_stock.yml?group=SEATA_GROUP
+
+---
+# ===== Feign + Sentinel 整合 =====
+feign:
+  sentinel:
+    enabled: true    # CRITICAL: 开启后才能使用 fallbackFactory 熔断降级

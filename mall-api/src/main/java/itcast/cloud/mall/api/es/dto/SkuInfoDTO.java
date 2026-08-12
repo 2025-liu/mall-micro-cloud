@@ -1,4 +1,4 @@
-package itcast.cloud.mall.api.product.dto;
+package itcast.cloud.mall.api.es.dto;
 
 import lombok.Data;
 

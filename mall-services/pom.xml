@@ -20,6 +20,11 @@
         <module>mall-order-service</module>
         <module>mall-test-service</module>
         <module>mall-oss-service</module>
+        <module>mall-consumer-service</module>
+        <module>mall-pay-service</module>
+        <module>mall-es-service</module>
+        <module>mall-seckill-service</module>
+        <module>mall-scheduler-service</module>
     </modules>
 
     <properties>
@@ -38,10 +43,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-        <!-- 测试 -->
+        <!-- 测试（compile：MockHttpServletRequest 等工具类需要在编译期可用） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>compile</scope>
         </dependency>
         <!-- MySql8.0 数据库连接驱动程序 -->
         <dependency>
@@ -107,6 +113,16 @@
         <dependency>
             <groupId>com.alibaba.csp</groupId>
             <artifactId>sentinel-datasource-nacos</artifactId>
+        </dependency>
+
+        <!-- Spring Cloud Stream RocketMQ（所有子模块共享） -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-stream</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-stream-rocketmq</artifactId>
         </dependency>
     </dependencies>
 

@@ -4,7 +4,7 @@
  Source Server         : linux-mysql
  Source Server Type    : MySQL
  Source Server Version : 90200
- Source Host           : 192.168.100.104:3306
+ Source Host           : 192.168.150.101:3306
  Source Schema         : shop_pay
 
  Target Server Type    : MySQL

@@ -1,10 +1,12 @@
 package itcast.cloud.mall.services.product.service;
 
+import itcast.cloud.mall.api.product.dto.DeductStockDTO;
 import itcast.cloud.mall.api.product.dto.ProductDTO;
 import itcast.cloud.mall.services.product.domain.entity.SkuInfo;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -30,4 +32,11 @@ public interface ISkuInfoService extends IService<SkuInfo> {
      * @return 封装了商品详情
      */
     void updateBySpuId(Long spuId, String ossUrl);
+
+    /**
+     * 库存扣减
+     * @param deductMap Map<商品ID,销售数量>
+     */
+    void decreaseStock(DeductStockDTO deductMap) throws InterruptedException;
+
 }

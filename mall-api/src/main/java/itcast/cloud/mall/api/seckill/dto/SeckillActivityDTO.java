@@ -1,4 +1,4 @@
-package itcast.cloud.mall.api.seckill;
+package itcast.cloud.mall.api.seckill.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;

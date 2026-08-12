@@ -17,8 +17,8 @@ spring:
 ---
 aliyun:
   cloud:
-    access-key-id: ${OSS_ACCESS_KEY:your-access-key-id}
-    access-key-secret: ${OSS_SECRET_KEY:your-access-key-secret}
+    access-key-id: ${OSS_ACCESS_KEY:YOUR_OSS_ACCESS_KEY}
+    access-key-secret: ${OSS_SECRET_KEY:YOUR_OSS_SECRET_KEY}
     # 当前Bucket地域节点
     endpoint: oss-cn-beijing.aliyuncs.com
     # 项目使用的存储空间

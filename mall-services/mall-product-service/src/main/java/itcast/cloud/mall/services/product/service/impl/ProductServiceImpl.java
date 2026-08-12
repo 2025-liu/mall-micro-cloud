@@ -13,6 +13,7 @@ import itcast.cloud.mall.common.util.JsonUtils;
 import itcast.cloud.mall.services.product.domain.entity.SkuInfo;
 import itcast.cloud.mall.services.product.domain.entity.SpuInfo;
 import itcast.cloud.mall.services.product.service.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
  * @author Yjson
  * @date 2026/6/15 15:27
  */
+@Slf4j
 @Service
 public class ProductServiceImpl implements IProductService {
 
@@ -45,6 +47,11 @@ public class ProductServiceImpl implements IProductService {
      */
     @Override
     public IPage page(ProductQueryDTO queryDTO) {
+        log.info("商品分页查询: productName={}, brandId={}, firstCategoryId={}, secondCategoryId={}, thirdCategoryId={}, minPrice={}, maxPrice={}, pageNum={}, pageSize={}",
+                queryDTO.getProductName(), queryDTO.getBrandId(), queryDTO.getFirstCategoryId(),
+                queryDTO.getSecondCategoryId(), queryDTO.getThirdCategoryId(),
+                queryDTO.getMinPrice(), queryDTO.getMaxPrice(),
+                queryDTO.getPageNum(), queryDTO.getPageSize());
         //1. 创建条件构造器
         LambdaQueryChainWrapper<SkuInfo> query = new LambdaQueryChainWrapper<>(skuInfoService.getBaseMapper());
 
@@ -72,7 +79,7 @@ public class ProductServiceImpl implements IProductService {
         // 2.5 状态（商品状态：0正常，1下架）
         buildStatusCondition(query);
         // 2.6 筛选字段
-        query.select(SkuInfo::getId,SkuInfo::getSpuId,SkuInfo::getSkuName,SkuInfo::getPrice,SkuInfo::getSkuDefaultImg, SkuInfo::getHtmlUrl);
+        query.select(SkuInfo::getId,SkuInfo::getSpuId,SkuInfo::getSkuName,SkuInfo::getPrice,SkuInfo::getSkuDefaultImg, SkuInfo::getHtmlUrl, SkuInfo::getBrandId, SkuInfo::getBrandName);
         // 2.7 排序：按ID降序
         query.orderByDesc(SkuInfo::getId);
         //3.分页查询
@@ -84,6 +91,7 @@ public class ProductServiceImpl implements IProductService {
         List<ProductDTO> listDTO = JsonUtils.toList(JsonUtils.toJson(page.getRecords()), ProductDTO.class);
         pageResult.setRecords(listDTO);
 
+        log.info("商品分页查询结果: total={}, currentPageRecords={}", pageResult.getTotal(), listDTO.size());
         return pageResult;
     }
 

@@ -10,42 +10,112 @@ spring:
       server-addr: 192.168.150.101:8848  # Nacos注册中心地址
     gateway:
       default-filters:
-        - Auth=/api/user/login,/api/login,/api/user/userInfo/register,/api/product/**,/api/test/**,/api/feign/**,/api/aliyun/oss/**
+        - Auth=/api/user/login,/api/pay/**,/api/product/**,/api/user/userInfo/register,/api/test/**,/api/feign/**,/api/aliyun/oss/**,/cart/v3/api-docs/**,/order/v3/api-docs/**,/seckill/v3/api-docs/**,/api/user/v3/api-docs/**,/api/seckill/**
       routes:
-        - id: mall-product-service-api-docs
-          uri: lb://mall-product-service
+
+        # ==================== 秒杀服务 ====================
+        - id: mall-seckill-product-service
+          uri: lb://mall-seckill-service
           predicates:
-            - Path=/api/product/v3/api-docs/**
+            - Path=/api/product/**
+          filters:
+            - StripPrefix=1
+        - id: mall-seckill-seckillGoods-service
+          uri: lb://mall-seckill-service
+          predicates:
+            - Path=/api/seckillGoods/**
+          filters:
+            - StripPrefix=1
+        - id: mall-seckill-seckillActivity-service
+          uri: lb://mall-seckill-service
+          predicates:
+            - Path=/api/seckillActivity/**
+          filters:
+            - StripPrefix=1
+        - id: mall-seckill-page-service
+          uri: lb://mall-seckill-service
+          predicates:
+            - Path=/api/page/**
+          filters:
+            - StripPrefix=1
+        - id: mall-seckill-service
+          uri: lb://mall-seckill-service
+          predicates:
+            - Path=/api/seckill/**
           filters:
             - StripPrefix=2
+        - id: mall-seckill-service-api-docs
+          uri: lb://mall-seckill-service
+          predicates:
+            - Path=/seckill/v3/api-docs/**
+          filters:
+            - StripPrefix=1
+
+        # ==================== 搜索服务 ====================
+        - id: mall-es-search-service
+          uri: lb://mall-es-service
+          predicates:
+            - Path=/api/search/**
+          filters:
+            - StripPrefix=1
+        - id: mall-es-product-service
+          uri: lb://mall-es-service
+          predicates:
+            - Path=/api/product/page
+          filters:
+            - StripPrefix=1
+        - id: mall-es-service-api-docs
+          uri: lb://mall-es-service
+          predicates:
+            - Path=/v3/api-docs/**
+          filters:
+            - StripPrefix=0
+
+        # ==================== 支付服务 ====================
+        - id: mall-pay-service
+          uri: lb://mall-pay-service
+          predicates:
+            - Path=/api/pay/**
+          filters:
+            - StripPrefix=2
+
+        # ==================== 商品服务 ====================
         - id: mall-product-service
           uri: lb://mall-product-service
           predicates:
             - Path=/api/product/**
           filters:
             - StripPrefix=1
-        - id: mall-user-service-api-docs
-          uri: lb://mall-user-service
+        - id: mall-product-service-api-docs
+          uri: lb://mall-product-service
           predicates:
-            - Path=/api/user/v3/api-docs/**
+            - Path=/api/product/v3/api-docs/**
           filters:
             - StripPrefix=2
-        - id: mall-user-service
-          uri: lb://mall-user-service
+        - id: mall-product-deduct-service
+          uri: lb://mall-product-service
           predicates:
-            - Path=/api/user/**
+            - Path=/api/skuInfo/deductStock
           filters:
             - StripPrefix=1
-        - id: mall-login-service
-          uri: lb://mall-user-service
+        - id: mall-product-listAll-service
+          uri: lb://mall-product-service
           predicates:
-            - Path=/api/login
+            - Path=/api/skuInfo/listAll
           filters:
             - StripPrefix=1
-        - id: mall-cart-service-api-docs
-          uri: lb://mall-cart-service
+
+        # ==================== 订单服务 ====================
+        - id: mall-order-service
+          uri: lb://mall-order-service
           predicates:
-            - Path=/cart/v3/api-docs/**
+            - Path=/api/order/**
+          filters:
+            - StripPrefix=1
+        - id: mall-order-page-service
+          uri: lb://mall-order-service
+          predicates:
+            - Path=/api/order/page
           filters:
             - StripPrefix=1
         - id: mall-order-service-api-docs
@@ -54,6 +124,54 @@ spring:
             - Path=/order/v3/api-docs/**
           filters:
             - StripPrefix=1
+
+        # ==================== 购物车服务 ====================
+        - id: mall-cart-service
+          uri: lb://mall-cart-service
+          predicates:
+            - Path=/api/cart/**
+          filters:
+            - StripPrefix=1
+        - id: mall-cart-service-api-docs
+          uri: lb://mall-cart-service
+          predicates:
+            - Path=/cart/v3/api-docs/**
+          filters:
+            - StripPrefix=1
+
+        # ==================== 用户服务 ====================
+        - id: mall-user-service-api-docs
+          uri: lb://mall-user-service
+          predicates:
+            - Path=/api/user/v3/api-docs/**
+          filters:
+            - StripPrefix=2
+        - id: mall-login-service
+          uri: lb://mall-user-service
+          predicates:
+            - Path=/api/user/login
+          filters:
+            - StripPrefix=1
+        - id: mall-user-service
+          uri: lb://mall-user-service
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=1
+
+        # ==================== 测试服务 ====================
+        - id: mall-test-service
+          uri: lb://mall-test-service
+          predicates:
+            - Path=/api/test/**
+          filters:
+            - StripPrefix=1
+        - id: mall-test-service-api-docs
+          uri: lb://mall-test-service
+          predicates:
+            - Path=/api/test/v3/api-docs/**
+          filters:
+            - StripPrefix=2
         - id: mall-test-feign
           uri: lb://mall-test-service
           predicates:
@@ -66,18 +184,20 @@ spring:
             - Path=/api/test/feign/**
           filters:
             - StripPrefix=2
-        - id: mall-test-service-api-docs
+        - id: order-service
           uri: lb://mall-test-service
           predicates:
-            - Path=/api/test/v3/api-docs/**
-          filters:
-            - StripPrefix=2
-        - id: mall-test-service
-          uri: lb://mall-test-service
-          predicates:
-            - Path=/api/test/**
+            - Path=/api/test-order/**
           filters:
             - StripPrefix=1
+        - id: product2-service
+          uri: lb://mall-test-service
+          predicates:
+            - Path=/api/product2/**
+          filters:
+            - StripPrefix=1
+
+        # ==================== OSS 服务 ====================
         - id: mall-oss-service
           uri: lb://mall-oss-service
           predicates:
@@ -85,31 +205,8 @@ spring:
           filters:
             - StripPrefix=2
 
----
-knife4j:
-  gateway:
-    enabled: true
-    strategy: manual
-    routes:
-      - name: 商品服务
-        service-name: mall-product-service
-        url: /api/product/v3/api-docs
-        context-path: /api
-      - name: 用户服务
-        service-name: mall-user-service
-        url: /api/user/v3/api-docs
-        context-path: /api
-      - name: 测试服务
-        service-name: mall-test-service
-        url: /api/test/v3/api-docs
-        context-path: /api
-
----
-spring:
-  cloud:
-    gateway:
       globalcors:
-        add-to-simple-url-handler-mapping: true #将 CORS 配置应用到应用
+        add-to-simple-url-handler-mapping: true
         cors-configurations:
           '[/**]':
             allowedOriginPatterns: "*"
@@ -120,8 +217,58 @@ spring:
               - DELETE
               - OPTIONS
             allowed-headers:
-              - "*"  # 允许所有请求头
+              - "*"
             exposed-headers:
-              - "*"  # 暴露所有响应头
+              - "Authorization"
             allow-credentials: true
 
+---
+# ==================== Knife4j 文档聚合 ====================
+knife4j:
+  gateway:
+    enabled: true
+    strategy: manual
+    routes:
+      - name: 秒杀服务
+        service-name: mall-seckill-service
+        url: /seckill/v3/api-docs
+        context-path: /api
+      - name: 商品服务
+        service-name: mall-product-service
+        url: /api/product/v3/api-docs
+        context-path: /api
+      - name: 用户服务
+        service-name: mall-user-service
+        url: /api/user/v3/api-docs
+        context-path: /api
+      - name: 购物车服务
+        service-name: mall-cart-service
+        url: /cart/v3/api-docs
+        context-path: /api
+      - name: 订单服务
+        service-name: mall-order-service
+        url: /order/v3/api-docs
+        context-path: /api
+      - name: 测试服务
+        service-name: mall-test-service
+        url: /api/test/v3/api-docs
+        context-path: /api
+      - name: 搜索服务
+        service-name: mall-es-service
+        url: /v3/api-docs
+        context-path: /api
+
+---
+# ==================== Redis 配置 ====================
+spring:
+  data:
+    redis:
+      host: 192.168.150.101
+      port: 6379
+      password: 123456
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 5
+      timeout: 3000ms
