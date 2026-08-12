@@ -44,3 +44,12 @@ test_report.py
 ### Maven ###
 *.jar
 *.war
+### Temp & Extract ###
+.tmp-extract/
+gen_ex*.js
+gen_full*.py
+test_script.py
+*.zip
+
+### System ###
+hs_err_pid*.log
