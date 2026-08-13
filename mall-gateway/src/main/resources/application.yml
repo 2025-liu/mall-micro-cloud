@@ -17,9 +17,9 @@ spring:
         - id: mall-seckill-product-service
           uri: lb://mall-seckill-service
           predicates:
-            - Path=/api/product/**
+            - Path=/api/seckill/product/**
           filters:
-            - StripPrefix=1
+            - StripPrefix=2
         - id: mall-seckill-seckillGoods-service
           uri: lb://mall-seckill-service
           predicates:

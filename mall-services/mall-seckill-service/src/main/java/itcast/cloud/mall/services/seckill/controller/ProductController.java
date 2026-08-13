@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/product")
+@RequestMapping("/seckill/product")
 public class ProductController {
     @Autowired
     private IProductService productService;
