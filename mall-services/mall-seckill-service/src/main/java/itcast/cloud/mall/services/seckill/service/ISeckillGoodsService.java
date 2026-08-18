@@ -29,4 +29,5 @@ public interface ISeckillGoodsService extends IService<SeckillGoods> {
      */
     Boolean updateByActivityId(SeckillGoodsUpdateDTO seckillGoods);
 
+    SeckillGoodsDTO updateByActivityIdAndSkuId(Integer activityId, String s);
 }

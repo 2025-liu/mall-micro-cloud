@@ -34,4 +34,10 @@ public class ProductController {
         productService.decreaseStock(stockDeductDTO);
         return Result.success();
     }
+
+    @PutMapping("/restoreStock")
+    public Result restoreStock(@RequestBody StockDeductDTO stockDeductDTO) {
+        productService.restoreStock(stockDeductDTO);
+        return Result.success();
+    }
 }

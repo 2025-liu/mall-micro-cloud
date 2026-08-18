@@ -21,6 +21,8 @@ import java.time.Duration;
 @Configuration
 @EnableCaching
 public class RedisConfig {
+
+
     @Bean
     public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory factory) {
         RedisTemplate<String, Object> template = new RedisTemplate<>();
@@ -87,4 +89,6 @@ public class RedisConfig {
         // 返回Redis缓存管理器实例，使用上述配置
         return new RedisCacheManager(redisCacheWriter, config);
     }
+
+
 }

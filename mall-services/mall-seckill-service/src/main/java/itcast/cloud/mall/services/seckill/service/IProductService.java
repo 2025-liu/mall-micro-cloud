@@ -23,4 +23,7 @@ public interface IProductService {
      *  库存扣减
      */
     void decreaseStock(StockDeductDTO stockDeductDTO);
-} 
+
+    // 恢复库存接口（在 ProductServiceImpl 中新增）
+    void restoreStock(StockDeductDTO stockDeductDTO);
+}

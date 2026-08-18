@@ -77,7 +77,9 @@ alloweds.add("X-Gateway-Secret"); // 网关密钥
 
         if (attributes == null) {
             // 没有 Web 请求上下文（如定时任务、MQ 消费、内部调用等场景）
-            log.info("当前线程无 Web 请求上下文，跳过 Header 透传");
+            // 注入网关密钥，确保下游服务 AuthorizationInterceptor 校验通过
+            requestTemplate.header("X-Gateway-Secret", "mall-micro-8080");
+            log.info("当前线程无 Web 请求上下文，注入默认 X-Gateway-Secret 头");
             return;
         }
 

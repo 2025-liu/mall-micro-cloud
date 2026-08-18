@@ -1,5 +1,7 @@
 package itcast.cloud.mall.services.seckill.service.impl;
 
+import com.alibaba.spring.util.BeanUtils;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
 import itcast.cloud.mall.api.seckill.dto.SeckillGoodsDTO;
@@ -69,4 +71,16 @@ public class SeckillGoodsServiceImpl extends ServiceImpl<SeckillGoodsMapper, Sec
         boolean updated = updateWrapper.eq(SeckillGoods::getActivityId, seckillGoodsEntity.getActivityId()).update();
         return updated;
     }
+
+    @Override
+    public SeckillGoodsDTO updateByActivityIdAndSkuId(Integer activityId, String skuId) {
+        SeckillGoods goods = baseMapper.selectOne(
+                new LambdaQueryWrapper<SeckillGoods>()
+                        .eq(SeckillGoods::getActivityId,activityId)
+                        .eq(SeckillGoods::getSkuId, skuId)
+        );
+        return JsonUtils.toObj(JsonUtils.toJson(goods), SeckillGoodsDTO.class);
+    }
+
+
 }
