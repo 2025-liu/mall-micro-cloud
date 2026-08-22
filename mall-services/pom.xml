@@ -25,6 +25,8 @@
         <module>mall-es-service</module>
         <module>mall-seckill-service</module>
         <module>mall-scheduler-service</module>
+        <module>mall-aisearch-service</module>
+
     </modules>
 
     <properties>

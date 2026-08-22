@@ -1,0 +1,17 @@
+server:
+  port: 9011
+spring:
+  config:
+    import:
+      - nacos:log.yml
+      - nacos:knife4j.yml
+      - nacos:redis.yml
+# Feign调用Python AI服务配置，建议在nacos配置中心配置
+# feign日志与超时
+feign:
+  client:
+    config:
+      default:
+        loggerLevel: FULL
+        connectTimeout: 10000
+        readTimeout: 360000 #大模型推理慢，6分钟超时A

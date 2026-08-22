@@ -7,6 +7,7 @@ import itcast.cloud.mall.api.seckill.dto.StockDeductMessageDTO;
 import itcast.cloud.mall.common.constant.ResultCodeEnum;
 import itcast.cloud.mall.common.constant.SeckillRedisKeyConstant;
 import itcast.cloud.mall.common.exception.BusinessException;
+import itcast.cloud.mall.common.filter.CacheBloomFilter;
 import itcast.cloud.mall.services.seckill.service.IPageService;
 import itcast.cloud.mall.services.seckill.service.IProductService;
 import itcast.cloud.mall.services.seckill.service.ISeckillActivityService;
@@ -47,6 +48,10 @@ public class ProductServiceImpl implements IProductService {
 
     @Autowired
     private StreamBridge streamBridge;
+
+    // ProductServiceImpl 注入布隆过滤器
+    @Autowired
+    private CacheBloomFilter<String> cacheBloomFilter;
 
     /**
      * 获取今天的秒杀商品
@@ -100,6 +105,9 @@ public class ProductServiceImpl implements IProductService {
                 String stockKey = SeckillRedisKeyConstant.stockKey(activityId,Long.valueOf(goods.getSkuId()));
                 redisTemplate.opsForValue().set(stockKey,goods.getStoreCount());
                 redisTemplate.expire(stockKey,1, TimeUnit.DAYS);
+
+                // 缓存商品库存布隆过滤器
+                cacheBloomFilter.add(stockKey);
             }
         }
     }
@@ -170,6 +178,12 @@ public class ProductServiceImpl implements IProductService {
         String stockKey = SeckillRedisKeyConstant.stockKey(stockDeductDTO.getActivityId(), stockDeductDTO.getSkuId());
         String lockKey = SeckillRedisKeyConstant.stockLockKey(stockDeductDTO.getActivityId(), stockDeductDTO.getSkuId());
         RLock lock = redissonClient.getLock(lockKey);
+
+        // 判断布隆过滤器中是否包含key
+        if (!cacheBloomFilter.mightContain(stockKey)) {
+            log.warn("商品不存在");
+            throw new BusinessException(7003, "库存不存在");
+        }
 
         try{
             boolean isLocked = lock.tryLock(3,TimeUnit.SECONDS);

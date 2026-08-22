@@ -13,3 +13,8 @@ spring:
 # 生成商品静态页面存放路径（后续可换 OSS）
 file:
   path: D:\code\codeClaudeCode\demo-practicalTrainingProject\mall-micro-web-7\items
+cache:
+  bloom:
+    name: seckill-activity-bloom       # 布隆过滤器名称
+    expectedInsertions: 10000           # 预期数据量
+    falseProbability: 0.1              # 误判率

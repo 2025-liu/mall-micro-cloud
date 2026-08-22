@@ -10,9 +10,15 @@ spring:
       server-addr: 192.168.150.101:8848  # Nacos注册中心地址
     gateway:
       default-filters:
-        - Auth=/api/user/login,/api/pay/**,/api/product/**,/api/user/userInfo/register,/api/test/**,/api/feign/**,/api/aliyun/oss/**,/cart/v3/api-docs/**,/order/v3/api-docs/**,/seckill/v3/api-docs/**,/api/user/v3/api-docs/**,/api/seckill/**
+        - Auth=/api/v1/**,/api/search/**,/api/user/login,/api/pay/**,/api/product/**,/api/user/userInfo/register,/api/test/**,/api/feign/**,/api/aliyun/oss/**,/cart/v3/api-docs/**,/order/v3/api-docs/**,/seckill/v3/api-docs/**,/api/user/v3/api-docs/**,/api/seckill/**
       routes:
-
+        # ==================== ai智能搜索服务 ====================
+        - id: mall-aisearch-service
+          uri: lb://mall-aisearch-service
+          predicates:
+            - Path=/api/v1/**
+          filters:
+            - StripPrefix=2
         # ==================== 秒杀服务 ====================
         - id: mall-seckill-product-service
           uri: lb://mall-seckill-service
@@ -58,6 +64,12 @@ spring:
             - StripPrefix=1
 
         # ==================== 搜索服务 ====================
+        - id: mall-es-product-service
+          uri: lb://mall-es-service
+          predicates:
+            - Path=/api/search/product/page
+          filters:
+            - StripPrefix=2
         - id: mall-es-search-service
           uri: lb://mall-es-service
           predicates:
