@@ -283,7 +283,7 @@ spring:
     redis:
       host: 192.168.150.101
       port: 6379
-      password: 123456
+      password: ${REDIS_PASSWORD:123456}
       lettuce:
         pool:
           max-active: 20
